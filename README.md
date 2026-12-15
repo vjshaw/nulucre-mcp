@@ -109,8 +109,7 @@ Call `nulucre_cohort_attestation` from any agent to verify this hash against all
 
 ## Privacy
 
-See the [privacy policy](https://github.com/vjshaw/nulucre-mcp/blob/main/PRIVACY.md).
-
+See the https://nulucre.com/privacy.html
 ## Links
 
 - Website: https://nulucre.com
