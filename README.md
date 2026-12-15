@@ -1,83 +1,63 @@
 # Nulucre MCP Server
 
-> **Model Context Protocol server for the [Nulucre](https://nulucre.com) wallet reputation API.**  
-> Let AI agents score wallets on EVM, Stellar, XRPL, and Solana — and verify on-chain dataset integrity — without writing any API glue code.
+A Model Context Protocol server for the Nulucre wallet reputation oracle. It lets AI agents score blockchain wallets on EVM, Solana, XRPL and Stellar without writing any API glue code.
 
-## What it does
+All tools are read-only. They take a public wallet address and return a score. The server does not hold assets, execute transactions or interact with user wallets.
 
-Nulucre scores wallets 0–100 based on on-chain signals: transaction history, asset diversity, protocol engagement, and more. This MCP server wraps those endpoints as six native tools any MCP-compatible AI agent can call.
+## Connect
 
-| Tool | What it does |
+The hosted server is a remote MCP server (Streamable HTTP):
+
+```
+https://mcp.nulucre.com/mcp
+```
+
+Add that URL as a remote server or custom connector in any MCP client that supports remote servers. No API key and no account are needed. Use through this server is rate-limited, and the limit is shared across all callers.
+
+## Tools
+
+| Tool | Input | What it does |
+|---|---|---|
+| `nulucre_score_evm` | `address` (0x…) | Scores an EVM wallet from on-chain signals such as transaction history, asset diversity and protocol engagement. |
+| `nulucre_score_solana` | `address` (base58) | Scores a Solana wallet. |
+| `nulucre_score_xrpl` | `address` (r…) | Scores an XRPL wallet. |
+| `nulucre_score_stellar` | `address` (G…) | Scores a Stellar wallet. |
+| `nulucre_cohort_list` | none | Lists the available score-snapshot cohorts with their metadata and record counts. |
+| `nulucre_cohort_attestation` | `cohort` (optional) | Returns the attestation record for a cohort, including its SHA-256 hash. |
+
+A score response includes the address, network, `score` (0–100), `status`, a `breakdown` of the individual signals and a `sanctionsCheck` field. Scores are computed from live public chain data, so two calls made minutes apart can differ slightly. See the [methodology](https://agents.nulucre.com/methodology).
+
+## Sanctions screening
+
+| Chain | Coverage |
 |---|---|
-| `nulucre_score_evm` | Score an EVM wallet (Ethereum, Base, Polygon, Arbitrum, Optimism) |
-| `nulucre_score_stellar` | Score a Stellar wallet |
-| `nulucre_score_xrpl` | Score an XRPL wallet |
-| `nulucre_score_solana` | Score a Solana wallet |
-| `nulucre_cohort_attestation` | Retrieve on-chain attestation for the baseline dataset |
-| `nulucre_cohort_list` | List all available cohorts |
+| EVM, Solana, XRPL | The address is checked for a direct match against the U.S. Treasury OFAC SDN list, refreshed daily. A listed address scores 0 and returns `BLACKLISTED`. |
+| Stellar | **Not covered.** The OFAC SDN list has no Stellar address type, so Stellar results report `sanctionsCheck` as `UNCHECKED` and say why. |
 
-## Quick start
+Limits:
 
-### With Claude Desktop / Claude Code
+- Exact address matching only. It does not trace funds or identify indirect exposure.
+- OFAC states that its address listings are not likely to be exhaustive.
+- If the list is unavailable or stale, the result says `UNCHECKED` rather than `CLEAR`.
+- Results are informational and are not legal or compliance advice.
 
-Add to your `claude_desktop_config.json`:
+## Production use
 
-```json
-{
-  "mcpServers": {
-    "nulucre": {
-      "command": "npx",
-      "args": ["-y", "nulucre-mcp"]
-    }
-  }
-}
-```
+The connector is intended for evaluation and light use. For production, each call is paid over x402 v2 at $0.001 USDC on Base, with no account needed:
 
-Then restart Claude and ask: *"What's the reputation score for 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045?"*
+- API and docs: https://github.com/vjshaw/nulucre-agents
+- x402 discovery: https://agents.nulucre.com/.well-known/x402
+- OpenAPI: https://agents.nulucre.com/openapi.json
 
-### With any MCP client
+## npm package
 
-```bash
-npx nulucre-mcp
-```
-
-The server communicates over stdio following the MCP 1.0 spec.
-
-## Install
-
-```bash
-npm install nulucre-mcp
-# or
-npm install -g nulucre-mcp
-```
-
-Requires Node.js ≥ 18.
-
-## Pricing
-
-The first 10 EVM calls per day are free. Additional calls and all Stellar / XRPL / Solana calls use [x402 micropayments](https://nulucre.com/pricing) — the agent pays automatically with no API key required.
-
-## On-chain attestation
-
-The baseline 96-wallet dataset is cryptographically attested on four independent chains:
-
-| Chain | Transaction |
-|---|---|
-| Stellar | [42549703…](https://stellar.expert/explorer/public/tx/42549703a5a7109faf89dfce55a2ed3bc90fe3d1cf16897de58ab408f7dbcf1a) |
-| XRPL | [26DAF179…](https://livenet.xrpl.org/transactions/26DAF179C5F516A7B4D6B80D6ABF56222C57AC80141FDFFBE5AE01157D7CE3E7) |
-| Solana | [JxH1jfjQ…](https://solscan.io/tx/JxH1jfjQGxwwpRRWEoNB1seQVeFf8txSttvqBv3oadjyA4WAh1JXEkc8fKQLW28SRGDSJQkZgjd5NKGip39t3k3) |
-| Base | [0b2f6984…](https://basescan.org/tx/0b2f69845afb27f3b6cb41bf1383727c452975fcd11dc9a5a1961f20adea5ade) |
-
-SHA-256: `111456014ae197486be3f5013fd04e4acbf1f4f251be843a8328db2dd4857746`
-
-Call `nulucre_cohort_attestation` from any agent to verify this hash against all four chains in one step.
+A stdio package, `nulucre-mcp`, is also published on npm. The hosted server above is the recommended way to connect.
 
 ## Links
 
-- **Website**: https://nulucre.com  
-- **Verification page**: https://nulucre.com/verify.html  
-- **API docs**: https://oracle.nulucre.com  
-- **npm**: https://www.npmjs.com/package/nulucre-mcp
+- Website: https://nulucre.com
+- Methodology: https://agents.nulucre.com/methodology
+- Support: contact@nulucre.com
 
 ## License
 
